@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ETA Navigator — Course, Speed &amp; Arrival Time</title>
+<meta name="description" content="Calculate time underway, ETA in local and UTC time for any two time zones. Nautical miles and knots, works offline.">
+<meta name="theme-color" content="#0b1a2b">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M13 31c3-5 7-8 11-8s8 3 11 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M24 9v9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <path d="M20 12l4-4 4 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>ETA Navigator</h1>
+        <p class="tagline">Course · Speed · Arrival time</p>
+      </div>
+    </div>
+    <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch theme" title="Switch theme">☾</button>
+  </header>
+
+  <div class="mode-switch" role="tablist" aria-label="Calculation mode">
+    <button type="button" class="mode-btn active" data-mode="forward" role="tab" aria-selected="true">Departure → ETA</button>
+    <button type="button" class="mode-btn" data-mode="reverse" role="tab" aria-selected="false">ETA → Departure</button>
+  </div>
+
+  <main>
+    <section class="card" aria-label="Inputs">
+      <div class="field">
+        <label for="dist">Distance</label>
+        <div class="input-row">
+          <input id="dist" type="number" inputmode="decimal" min="0" step="0.1" value="240" autocomplete="off">
+          <span class="unit">nm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="speed">Speed <span class="hint">8–20 kn</span></label>
+        <div class="slider-row">
+          <input id="speed" type="range" min="8" max="20" step="0.1" value="12" aria-label="Speed slider, knots">
+          <div class="speed-box">
+            <input id="speedNum" type="number" inputmode="decimal" min="8" max="20" step="0.1" value="12" autocomplete="off" aria-label="Speed in knots">
+            <span class="unit">kn</span>
+          </div>
+        </div>
+        <div class="scale" aria-hidden="true">
+          <span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+        </div>
+        <div id="speedMsg" class="msg" role="status"></div>
+      </div>
+
+      <div class="field" id="timeField">
+        <label id="timeLabel" for="depDate">Departure time (UTC)</label>
+        <div class="dt-row">
+          <input id="depDate" type="date" aria-label="Date">
+          <input id="depHour" type="number" inputmode="numeric" min="0" max="23" value="12" aria-label="Hours" class="tnum">
+          <span class="colon">:</span>
+          <input id="depMin" type="number" inputmode="numeric" min="0" max="59" value="0" aria-label="Minutes" class="tnum">
+        </div>
+        <div class="basis-row" id="basisRow" hidden>
+          <span class="basis-label">Arrival time given in</span>
+          <div class="seg">
+            <button type="button" class="seg-btn active" data-basis="local">Arrival zone local</button>
+            <button type="button" class="seg-btn" data-basis="utc">UTC</button>
+          </div>
+        </div>
+        <div class="quick-row">
+          <button type="button" class="quick-btn" id="nowUtc">Now · UTC</button>
+          <button type="button" class="quick-btn" id="nowLocal">Now · departure zone</button>
+        </div>
+      </div>
+
+      <div class="zones">
+        <div class="field">
+          <label>Departure time zone</label>
+          <button type="button" class="zone-pick" id="depZoneBtn" aria-haspopup="dialog">
+            <span class="zp-main" id="depZoneName">Vladivostok</span>
+            <span class="zp-sub" id="depZoneSub">Russia · UTC+10</span>
+          </button>
+        </div>
+        <div class="field">
+          <label>Arrival time zone</label>
+          <button type="button" class="zone-pick" id="arrZoneBtn" aria-haspopup="dialog">
+            <span class="zp-main" id="arrZoneName">Apia</span>
+            <span class="zp-sub" id="arrZoneSub">Samoa · UTC+13</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card result-card" id="resultCard" aria-live="polite">
+      <div id="errorBox" class="error-box" hidden></div>
+      <div id="resultBox">
+        <div class="result-hero">
+          <div class="hero-label" id="heroLabel">Time underway</div>
+          <div class="hero-value" id="heroValue">—</div>
+          <div class="hero-note" id="heroNote"></div>
+        </div>
+
+        <div class="eta-main">
+          <div class="eta-label" id="etaLabel">Arrival — local (arrival zone)</div>
+          <div class="eta-date" id="etaDate">—</div>
+          <div class="eta-time" id="etaTime">—</div>
+          <div class="eta-zone" id="etaZone"></div>
+        </div>
+
+        <div class="grid">
+          <div class="cell">
+            <div class="cell-label" id="u1Label">Arrival — UTC</div>
+            <div class="cell-value" id="u1Value">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label" id="u2Label">Departure — local</div>
+            <div class="cell-value" id="u2Value">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Time zone difference</div>
+            <div class="cell-value" id="tzDiff">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Speed</div>
+            <div class="cell-value" id="speedOut">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Distance</div>
+            <div class="cell-value" id="distOut">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Time underway</div>
+            <div class="cell-value" id="durOut">—</div>
+          </div>
+        </div>
+
+        <div class="check-line" id="checkLine"></div>
+      </div>
+    </section>
+
+    <section class="card ref-card" aria-label="Quick reference">
+      <h2>Quick reference</h2>
+      <p class="ref-main" id="refMain">—</p>
+      <table class="ref-table">
+        <thead><tr><th>Speed</th><th>100 nm</th><th>500 nm</th></tr></thead>
+        <tbody>
+          <tr><td>8 kn</td><td>12 h 30 min</td><td>62 h 30 min</td></tr>
+          <tr><td>10 kn</td><td>10 h 00 min</td><td>50 h 00 min</td></tr>
+          <tr><td>12 kn</td><td>8 h 20 min</td><td>41 h 40 min</td></tr>
+          <tr><td>15 kn</td><td>6 h 40 min</td><td>33 h 20 min</td></tr>
+          <tr><td>20 kn</td><td>5 h 00 min</td><td>25 h 00 min</td></tr>
+        </tbody>
+      </table>
+      <p class="ref-foot">Time = distance (nm) ÷ speed (kn). All times are calculated in your browser; nothing is sent anywhere.</p>
+    </section>
+  </main>
+
+  <footer class="foot">ETA Navigator · offline-ready · all time zones are built in (IANA)</footer>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle">Choose time zone</h2>
+      <button type="button" class="icon-btn" id="sheetClose" aria-label="Close">✕</button>
+    </div>
+    <div class="search-row">
+      <input type="search" id="zoneSearch" placeholder="Search city, country or IANA zone" autocomplete="off" aria-label="Search time zone">
+    </div>
+    <ul class="zone-list" id="zoneList" role="listbox"></ul>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
