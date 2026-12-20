@@ -1,5 +1,5 @@
 /* ETA Navigator service worker: offline shell, no data requests. */
-const CACHE = 'eta-navigator-v2';
+const CACHE = 'eta-navigator-v3';
 const ASSETS = [
   './',
   'index.html',

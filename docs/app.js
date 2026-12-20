@@ -227,6 +227,8 @@ const els = {
   speed: $('speed'),
   speedNum: $('speedNum'),
   speedMsg: $('speedMsg'),
+  fuel: $('fuel'),
+  fuelMsg: $('fuelMsg'),
   timeLabel: $('timeLabel'),
   basisRow: $('basisRow'),
   basisBtns: Array.from(document.querySelectorAll('.seg-btn')),
@@ -265,6 +267,10 @@ const els = {
   speedOut: $('speedOut'),
   distOut: $('distOut'),
   durOut: $('durOut'),
+  fuelRate: $('fuelRate'),
+  fuelTotal: $('fuelTotal'),
+  fuelPerNm: $('fuelPerNm'),
+  fuelDay: $('fuelDay'),
   checkLine: $('checkLine'),
   refMain: $('refMain'),
   refEtaLocalHead: $('refEtaLocalHead'),
@@ -403,6 +409,15 @@ function fmtTzDiff(mins) {
   return sign + h + ' h ' + m + ' min';
 }
 
+/* Numbers: plain dot decimal, no locale grouping. */
+function fmtFixed(n, digits) {
+  return (Math.round(n * Math.pow(10, digits)) / Math.pow(10, digits)).toFixed(digits);
+}
+
+function fmtRate(n) {
+  return String(Math.round(n * 1000) / 1000);
+}
+
 function zoneCity(tz) {
   const c = CITIES.find(x => x[2] === tz);
   return c || [tz.split('/').pop().replace(/_/g, ' '), '', tz];
@@ -501,7 +516,7 @@ function showError(msg, sub) {
   els.refEtaBody.innerHTML = '';
   els.refFixedBody.innerHTML = '';
   els.refMain.textContent = 'Fix the highlighted values to see arrival times for every speed.';
-  els.refFormula.textContent = 'Time = distance (nm) ÷ speed (kn). Arrival time = departure time + time underway.';
+  els.refFormula.textContent = 'Time = distance (nm) ÷ speed (kn). Arrival time = departure time + time underway. Fuel = t/h × hours underway.';
 }
 
 function calc() {
@@ -617,6 +632,31 @@ function calc() {
   els.distOut.textContent = distTxt;
   els.durOut.textContent = fmtDuration(durMin);
 
+  /* Fuel: rate in t/h → total for the passage, per nautical mile, per 24 h */
+  const fuelRateRaw = parseNum(els.fuel.value);
+  const fuelValid = Number.isFinite(fuelRateRaw) && fuelRateRaw >= 0;
+  let fuelProblem = '';
+  if (!Number.isFinite(fuelRateRaw)) fuelProblem = 'Enter a fuel consumption in tonnes per hour, or 0 if it is not known.';
+  else if (fuelRateRaw < 0) fuelProblem = 'Fuel consumption cannot be negative.';
+  els.fuelMsg.textContent = fuelProblem;
+
+  const rate = fuelValid ? fuelRateRaw : 0;
+  const hoursUnderway = durationMinExact / 60;
+  let fuelTotalExact = 0;
+  if (fuelValid && rate > 0) {
+    const totalFuel = rate * hoursUnderway;
+    els.fuelRate.textContent = fmtRate(rate) + ' t/h';
+    els.fuelTotal.textContent = fmtFixed(totalFuel, 2) + ' t';
+    els.fuelPerNm.textContent = (dist > 0 ? fmtFixed(totalFuel / dist, 4) : '—') + ' t/nm';
+    els.fuelDay.textContent = fmtFixed(rate * 24, 2) + ' t';
+    fuelTotalExact = totalFuel;
+  } else {
+    els.fuelRate.textContent = 'not specified';
+    els.fuelTotal.textContent = 'not specified';
+    els.fuelPerNm.textContent = 'not specified';
+    els.fuelDay.textContent = 'not specified';
+  }
+
   /* Check line */
   let check = '';
   check += 'Check: ' + distTxt + ' \u00f7 ' + speedTxt + ' = ' + fmtDuration(durMin) + '. ';
@@ -631,6 +671,14 @@ function calc() {
     check += 'Departure and arrival clocks show the same time.';
   }
   els.checkLine.textContent = check;
+
+  /* Fuel check line */
+  if (fuelValid && rate > 0) {
+    els.checkLine.textContent += ' Fuel: ' + fmtRate(rate) + ' t/h \u00d7 ' +
+      fmtFixed(hoursUnderway, 2) + ' h underway = ' + fmtFixed(fuelTotalExact, 2) + ' t for the passage.';
+  } else {
+    els.checkLine.textContent += ' Fuel consumption is not specified, so fuel for the passage is not calculated.';
+  }
 
   /* Final destination (city of arrival) */
   const destLocal = formatLocal(arrMs, state.destZone);
@@ -676,7 +724,7 @@ function renderReference(ctx) {
 
   if (!valid) {
     els.refMain.textContent = 'Enter a distance and a valid date to see arrival times for every speed.';
-    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival time = departure time + time underway.';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival time = departure time + time underway. Fuel = t/h \u00d7 hours underway.';
     return;
   }
 
@@ -723,11 +771,11 @@ function renderReference(ctx) {
   if (mode === 'forward') {
     els.refMain.textContent = distTxt + ' \u00b7 departure ' + depLocal0.dateShort + ' ' + formatUtc(ctx.depMs).time +
       ' UTC \u2014 arrival time for every speed from 8 to 20 kn (the row of the current speed is highlighted).';
-    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival = departure + time underway, shown in the arrival zone and in UTC.';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival = departure + time underway, shown in the arrival zone and in UTC. Fuel = t/h \u00d7 hours underway.';
   } else {
     els.refMain.textContent = distTxt + ' \u00b7 arrival ' + arrLocal0.dateShort + ' ' + formatUtc(ctx.arrMs).time +
       ' UTC \u2014 departure time for every speed from 8 to 20 kn (the row of the current speed is highlighted).';
-    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Departure = arrival \u2212 time underway, shown in the departure zone and in UTC.';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Departure = arrival \u2212 time underway, shown in the departure zone and in UTC. Fuel = t/h \u00d7 hours underway.';
   }
 }
 
@@ -848,6 +896,7 @@ function saveState() {
       theme: state.theme,
       dist: els.dist.value,
       speed: els.speedNum.value,
+      fuel: els.fuel.value,
       depDate: els.depDate.value,
       depHour: els.depHour.value,
       depMin: els.depMin.value
@@ -869,6 +918,7 @@ function loadState() {
     else state.destZone = state.arrZone;
     if (s.theme === 'light' || s.theme === 'dark') state.theme = s.theme;
     if (typeof s.dist === 'string' && s.dist !== '') els.dist.value = s.dist;
+    if (typeof s.fuel === 'string') els.fuel.value = s.fuel;
     if (typeof s.speed === 'string' && s.speed !== '') {
       els.speedNum.value = s.speed;
       const n = parseNum(s.speed);
@@ -936,6 +986,8 @@ function bindEvents() {
     saveState();
   });
 
+  els.fuel.addEventListener('input', () => { calc(); saveState(); });
+
   els.speedNum.addEventListener('change', () => {
     const n = parseNum(els.speedNum.value);
     if (Number.isFinite(n)) {
@@ -1001,6 +1053,7 @@ function init() {
   bindEvents();
   if (!els.dist.value) els.dist.value = '240';
   if (!els.speedNum.value) els.speedNum.value = '12';
+  if (els.fuel.value === '' || els.fuel.value === null) els.fuel.value = '0.4';
   if (!els.depDate.value) setTimeFromDate(Date.now(), 'utc', null);
   calc();
 

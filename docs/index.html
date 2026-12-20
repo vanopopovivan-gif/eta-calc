@@ -59,6 +59,15 @@
         <div id="speedMsg" class="msg" role="status"></div>
       </div>
 
+      <div class="field">
+        <label for="fuel">Fuel consumption <span class="hint">tonnes per hour</span></label>
+        <div class="input-row">
+          <input id="fuel" type="number" inputmode="decimal" min="0" step="0.01" value="0.4" autocomplete="off" aria-label="Fuel consumption in tonnes per hour">
+          <span class="unit">t/h</span>
+        </div>
+        <div id="fuelMsg" class="msg" role="status"></div>
+      </div>
+
       <div class="field" id="timeField">
         <label id="timeLabel" for="depDate">Departure time (UTC)</label>
         <div class="dt-row">
@@ -152,6 +161,22 @@
           <div class="cell">
             <div class="cell-label">Time underway</div>
             <div class="cell-value" id="durOut">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Fuel per hour</div>
+            <div class="cell-value" id="fuelRate">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Total fuel for passage</div>
+            <div class="cell-value" id="fuelTotal">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Fuel per nautical mile</div>
+            <div class="cell-value" id="fuelPerNm">—</div>
+          </div>
+          <div class="cell">
+            <div class="cell-label">Fuel per 24 h at this speed</div>
+            <div class="cell-value" id="fuelDay">—</div>
           </div>
         </div>
 
