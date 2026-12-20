@@ -1,5 +1,5 @@
 /* ETA Navigator service worker: offline shell, no data requests. */
-const CACHE = 'eta-navigator-v1';
+const CACHE = 'eta-navigator-v2';
 const ASSETS = [
   './',
   'index.html',
@@ -28,6 +28,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/* Network first (so a new version is picked up at once), cache as the offline fallback. */
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -35,15 +36,15 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => {
+    fetch(req).then((res) => {
+      if (res && res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
+      }
+      return res;
+    }).catch(() => {
+      return caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
         if (req.mode === 'navigate') return caches.match('index.html');
         return new Response('', { status: 504, statusText: 'Offline' });
       });

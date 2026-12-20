@@ -258,6 +258,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .ref-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .ref-table tr:last-child td { border-bottom: 0; }
 .ref-foot { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.ref-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ref-eta { min-width: 340px; }
+.ref-eta td:nth-child(2) { white-space: nowrap; }
+.ref-eta tr.cur td { background: rgba(47, 211, 182, .12); font-weight: 700; color: var(--accent); }
+.ref-extra { margin-top: 12px; }
+.ref-extra summary { font-size: 12px; color: var(--muted); cursor: pointer; padding: 4px 0; }
+.dest-main { border-top: 1px solid var(--line); }
 
 .foot { text-align: center; font-size: 11.5px; color: var(--muted); padding: 4px 6px 0; }
 

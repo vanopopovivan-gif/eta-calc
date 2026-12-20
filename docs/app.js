@@ -241,6 +241,13 @@ const els = {
   depZoneSub: $('depZoneSub'),
   arrZoneName: $('arrZoneName'),
   arrZoneSub: $('arrZoneSub'),
+  destZoneBtn: $('destZoneBtn'),
+  destZoneName: $('destZoneName'),
+  destZoneSub: $('destZoneSub'),
+  destLabel: $('destLabel'),
+  destDate: $('destDate'),
+  destTime: $('destTime'),
+  destZoneLabel: $('destZoneLabel'),
   errorBox: $('errorBox'),
   resultBox: $('resultBox'),
   heroLabel: $('heroLabel'),
@@ -260,6 +267,11 @@ const els = {
   durOut: $('durOut'),
   checkLine: $('checkLine'),
   refMain: $('refMain'),
+  refEtaLocalHead: $('refEtaLocalHead'),
+  refEtaUtcHead: $('refEtaUtcHead'),
+  refEtaBody: $('refEtaBody'),
+  refFixedBody: $('refFixedBody'),
+  refFormula: $('refFormula'),
   sheetBackdrop: $('sheetBackdrop'),
   sheetTitle: $('sheetTitle'),
   sheetClose: $('sheetClose'),
@@ -282,6 +294,7 @@ const state = {
   basisReverse: 'local',      // local (arrival zone) | utc
   depZone: 'Asia/Vladivostok',
   arrZone: 'Pacific/Apia',
+  destZone: 'Pacific/Apia',
   theme: 'dark',
   pickerTarget: null
 };
@@ -404,6 +417,9 @@ function renderZones() {
   els.depZoneSub.textContent = (dep[1] ? dep[1] + ' · ' : '') + offsetLabel(offsetMinutes(now, state.depZone));
   els.arrZoneName.textContent = arr[0];
   els.arrZoneSub.textContent = (arr[1] ? arr[1] + ' · ' : '') + offsetLabel(offsetMinutes(now, state.arrZone));
+  const dest = zoneCity(state.destZone);
+  els.destZoneName.textContent = dest[0];
+  els.destZoneSub.textContent = (dest[1] ? dest[1] + ' · ' : '') + offsetLabel(offsetMinutes(now, state.destZone));
 }
 
 /* ---------- Time field ---------- */
@@ -482,6 +498,10 @@ function showError(msg, sub) {
     s.textContent = sub;
     els.errorBox.appendChild(s);
   }
+  els.refEtaBody.innerHTML = '';
+  els.refFixedBody.innerHTML = '';
+  els.refMain.textContent = 'Fix the highlighted values to see arrival times for every speed.';
+  els.refFormula.textContent = 'Time = distance (nm) ÷ speed (kn). Arrival time = departure time + time underway.';
 }
 
 function calc() {
@@ -498,7 +518,7 @@ function calc() {
   els.speedMsg.textContent = speedProblem;
 
   /* Quick reference always reflects the current speed when it is valid */
-  renderReference(Number.isFinite(speed) && speed >= SPEED_MIN && speed <= SPEED_MAX ? speed : null, dist);
+  const speedOk = Number.isFinite(speed) && speed >= SPEED_MIN && speed <= SPEED_MAX;
 
   if (!Number.isFinite(dist) || dist <= 0) {
     showError('Enter a distance greater than 0 nm.', 'Distance is in nautical miles (nm).');
@@ -612,22 +632,103 @@ function calc() {
   }
   els.checkLine.textContent = check;
 
+  /* Final destination (city of arrival) */
+  const destLocal = formatLocal(arrMs, state.destZone);
+  els.destLabel.textContent = 'Arrival — final destination (local)';
+  els.destDate.textContent = destLocal.dateLong;
+  els.destTime.textContent = destLocal.time;
+  els.destZoneLabel.textContent = zoneCity(state.destZone)[0] + ' · ' + offsetLabel(offsetMinutes(arrMs, state.destZone));
+
+  /* Quick reference table: ETA for every whole speed 8–20 kn */
+  renderReference({
+    mode: forward ? 'forward' : 'reverse',
+    dist: dist,
+    speed: speedOk ? speed : null,
+    depMs: depMs,
+    arrMs: arrMs,
+    valid: true
+  });
+
   els.errorBox.hidden = true;
   els.resultBox.hidden = false;
 }
 
-function renderReference(speed, dist) {
-  if (!speed) {
-    els.refMain.textContent = 'Enter a speed from 8 to 20 kn to see reference times.';
+function fmtHM(totalMinutes) {
+  const m = Math.max(0, Math.round(totalMinutes));
+  const h = Math.floor(m / 60);
+  return h + ':' + pad2(m % 60);
+}
+
+/* Quick reference: ETA for every whole speed 8–20 kn for the entered distance */
+function renderReference(ctx) {
+  const mode = ctx && ctx.mode === 'reverse' ? 'reverse' : 'forward';
+  const dist = ctx && Number.isFinite(ctx.dist) ? ctx.dist : NaN;
+  const speed = ctx && Number.isFinite(ctx.speed) ? ctx.speed : null;
+  const valid = !!(ctx && ctx.valid && Number.isFinite(dist) && dist > 0);
+
+  els.refEtaLocalHead.textContent = mode === 'forward'
+    ? 'Arrival (local, arrival zone)'
+    : 'Departure (local, departure zone)';
+  els.refEtaUtcHead.textContent = mode === 'forward' ? 'Arrival (UTC)' : 'Departure (UTC)';
+
+  els.refEtaBody.innerHTML = '';
+  els.refFixedBody.innerHTML = '';
+
+  if (!valid) {
+    els.refMain.textContent = 'Enter a distance and a valid date to see arrival times for every speed.';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival time = departure time + time underway.';
     return;
   }
-  const s = Math.round(speed * 10) / 10;
-  const per100 = (100 / s) * 60;
-  let txt = 'At ' + s + ' kn: 100 nm = ' + fmtDuration(per100);
-  if (Number.isFinite(dist) && dist > 0) {
-    txt += ' · ' + (Math.round(dist * 100) / 100) + ' nm = ' + fmtDuration((dist / s) * 60);
+
+  const cur = speed === null ? null : Math.round(speed);
+  const depLocal0 = formatLocal(ctx.depMs, state.depZone);
+  const arrLocal0 = formatLocal(ctx.arrMs, state.arrZone);
+
+  for (let s = SPEED_MIN; s <= SPEED_MAX; s++) {
+    const durMs = (dist / s) * 3600000;
+    const durMin = (dist / s) * 60;
+    let ms;
+    if (mode === 'forward') ms = ctx.depMs + durMs;
+    else ms = ctx.arrMs - durMs;
+    const local = mode === 'forward' ? formatLocal(ms, state.arrZone) : formatLocal(ms, state.depZone);
+    const utc = formatUtc(ms);
+    const tr = document.createElement('tr');
+    if (cur !== null && s === cur) tr.className = 'cur';
+    const c1 = document.createElement('td');
+    c1.textContent = s + ' kn';
+    const c2 = document.createElement('td');
+    c2.textContent = fmtHM(durMin);
+    const c3 = document.createElement('td');
+    c3.textContent = local.dateShort + ' \u00b7 ' + local.time;
+    const c4 = document.createElement('td');
+    c4.textContent = utc.dateShort + ' \u00b7 ' + utc.time;
+    tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tr.appendChild(c4);
+    els.refEtaBody.appendChild(tr);
   }
-  els.refMain.textContent = txt;
+
+  /* Extra block: time for 100 nm and 500 nm */
+  [8, 10, 12, 15, 20].forEach(function (s) {
+    const tr = document.createElement('tr');
+    const c1 = document.createElement('td');
+    c1.textContent = s + ' kn';
+    const c2 = document.createElement('td');
+    c2.textContent = fmtHM((100 / s) * 60);
+    const c3 = document.createElement('td');
+    c3.textContent = fmtHM((500 / s) * 60);
+    tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+    els.refFixedBody.appendChild(tr);
+  });
+
+  const distTxt = (Math.round(dist * 100) / 100) + ' nm';
+  if (mode === 'forward') {
+    els.refMain.textContent = distTxt + ' \u00b7 departure ' + depLocal0.dateShort + ' ' + formatUtc(ctx.depMs).time +
+      ' UTC \u2014 arrival time for every speed from 8 to 20 kn (the row of the current speed is highlighted).';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Arrival = departure + time underway, shown in the arrival zone and in UTC.';
+  } else {
+    els.refMain.textContent = distTxt + ' \u00b7 arrival ' + arrLocal0.dateShort + ' ' + formatUtc(ctx.arrMs).time +
+      ' UTC \u2014 departure time for every speed from 8 to 20 kn (the row of the current speed is highlighted).';
+    els.refFormula.textContent = 'Time = distance (nm) \u00f7 speed (kn). Departure = arrival \u2212 time underway, shown in the departure zone and in UTC.';
+  }
 }
 
 /* ---------- Zone picker ---------- */
@@ -654,7 +755,8 @@ function buildZoneList(query) {
 
 function renderZoneList(query) {
   const items = buildZoneList(query);
-  const current = state.pickerTarget === 'dep' ? state.depZone : state.arrZone;
+  const current = state.pickerTarget === 'dep' ? state.depZone
+    : (state.pickerTarget === 'dest' ? state.destZone : state.arrZone);
   const now = Date.now();
   els.zoneList.innerHTML = '';
   if (!items.length) {
@@ -684,8 +786,16 @@ function renderZoneList(query) {
     li.appendChild(left);
     li.appendChild(off);
     li.addEventListener('click', () => {
-      if (state.pickerTarget === 'dep') state.depZone = it.tz;
-      else state.arrZone = it.tz;
+      if (state.pickerTarget === 'dep') {
+        state.depZone = it.tz;
+      } else if (state.pickerTarget === 'dest') {
+        state.destZone = it.tz;
+      } else {
+        const oldArr = state.arrZone;
+        state.arrZone = it.tz;
+        /* Keep the final destination in step with the arrival city until it is set on its own */
+        if (state.destZone === oldArr) state.destZone = it.tz;
+      }
       closePicker();
       saveState();
       calc();
@@ -696,7 +806,8 @@ function renderZoneList(query) {
 
 function openPicker(target) {
   state.pickerTarget = target;
-  els.sheetTitle.textContent = target === 'dep' ? 'Departure time zone' : 'Arrival time zone';
+  els.sheetTitle.textContent = target === 'dep' ? 'Departure time zone'
+    : (target === 'dest' ? 'Final destination (city and time zone)' : 'Arrival time zone');
   els.zoneSearch.value = '';
   renderZoneList('');
   els.zoneSearch.placeholder = target === 'dep'
@@ -733,6 +844,7 @@ function saveState() {
       basisReverse: state.basisReverse,
       depZone: state.depZone,
       arrZone: state.arrZone,
+      destZone: state.destZone,
       theme: state.theme,
       dist: els.dist.value,
       speed: els.speedNum.value,
@@ -753,6 +865,8 @@ function loadState() {
     if (s.basisReverse === 'utc' || s.basisReverse === 'local') state.basisReverse = s.basisReverse;
     if (typeof s.depZone === 'string' && s.depZone) state.depZone = s.depZone;
     if (typeof s.arrZone === 'string' && s.arrZone) state.arrZone = s.arrZone;
+    if (typeof s.destZone === 'string' && s.destZone) state.destZone = s.destZone;
+    else state.destZone = state.arrZone;
     if (s.theme === 'light' || s.theme === 'dark') state.theme = s.theme;
     if (typeof s.dist === 'string' && s.dist !== '') els.dist.value = s.dist;
     if (typeof s.speed === 'string' && s.speed !== '') {
@@ -865,6 +979,7 @@ function bindEvents() {
 
   els.depZoneBtn.addEventListener('click', () => openPicker('dep'));
   els.arrZoneBtn.addEventListener('click', () => openPicker('arr'));
+  els.destZoneBtn.addEventListener('click', () => openPicker('dest'));
   els.sheetClose.addEventListener('click', closePicker);
   els.sheetBackdrop.addEventListener('click', (e) => { if (e.target === els.sheetBackdrop) closePicker(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !els.sheetBackdrop.hidden) closePicker(); });
@@ -884,6 +999,9 @@ function init() {
   }
   renderMode();
   bindEvents();
+  if (!els.dist.value) els.dist.value = '240';
+  if (!els.speedNum.value) els.speedNum.value = '12';
+  if (!els.depDate.value) setTimeFromDate(Date.now(), 'utc', null);
   calc();
 
   if ('serviceWorker' in navigator) {

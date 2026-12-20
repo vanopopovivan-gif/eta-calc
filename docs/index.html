@@ -95,6 +95,13 @@
             <span class="zp-sub" id="arrZoneSub">Samoa · UTC+13</span>
           </button>
         </div>
+        <div class="field">
+          <label>Final destination</label>
+          <button type="button" class="zone-pick" id="destZoneBtn" aria-haspopup="dialog">
+            <span class="zp-main" id="destZoneName">Apia</span>
+            <span class="zp-sub" id="destZoneSub">Samoa · UTC+13</span>
+          </button>
+        </div>
       </div>
     </section>
 
@@ -112,6 +119,13 @@
           <div class="eta-date" id="etaDate">—</div>
           <div class="eta-time" id="etaTime">—</div>
           <div class="eta-zone" id="etaZone"></div>
+        </div>
+
+        <div class="eta-main dest-main">
+          <div class="eta-label" id="destLabel">Arrival — final destination (local)</div>
+          <div class="eta-date" id="destDate">—</div>
+          <div class="eta-time" id="destTime">—</div>
+          <div class="eta-zone" id="destZoneLabel"></div>
         </div>
 
         <div class="grid">
@@ -148,17 +162,21 @@
     <section class="card ref-card" aria-label="Quick reference">
       <h2>Quick reference</h2>
       <p class="ref-main" id="refMain">—</p>
-      <table class="ref-table">
-        <thead><tr><th>Speed</th><th>100 nm</th><th>500 nm</th></tr></thead>
-        <tbody>
-          <tr><td>8 kn</td><td>12 h 30 min</td><td>62 h 30 min</td></tr>
-          <tr><td>10 kn</td><td>10 h 00 min</td><td>50 h 00 min</td></tr>
-          <tr><td>12 kn</td><td>8 h 20 min</td><td>41 h 40 min</td></tr>
-          <tr><td>15 kn</td><td>6 h 40 min</td><td>33 h 20 min</td></tr>
-          <tr><td>20 kn</td><td>5 h 00 min</td><td>25 h 00 min</td></tr>
-        </tbody>
-      </table>
-      <p class="ref-foot">Time = distance (nm) ÷ speed (kn). All times are calculated in your browser; nothing is sent anywhere.</p>
+      <div class="ref-scroll">
+        <table class="ref-table ref-eta">
+          <thead><tr><th>Speed (kn)</th><th>Time underway</th><th id="refEtaLocalHead">Arrival (local, arrival zone)</th><th id="refEtaUtcHead">Arrival (UTC)</th></tr></thead>
+          <tbody id="refEtaBody"></tbody>
+        </table>
+      </div>
+      <p class="ref-foot" id="refFormula">Time = distance (nm) ÷ speed (kn). Rows: every whole knot from 8 to 20 kn. Arrival times are counted from the departure time for the distance you entered.</p>
+      <details class="ref-extra">
+        <summary>Extra: time for 100 nm and 500 nm</summary>
+        <table class="ref-table">
+          <thead><tr><th>Speed</th><th>100 nm</th><th>500 nm</th></tr></thead>
+          <tbody id="refFixedBody"></tbody>
+        </table>
+      </details>
+      <p class="ref-foot">All times are calculated in your browser; nothing is sent anywhere.</p>
     </section>
   </main>
 
